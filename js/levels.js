@@ -7,6 +7,12 @@
    mu: [bpm], the tempo. It is gameplay (tools/check-levels.js): the chart's
    half-beats are this tempo's, so never change it for the music. The music
    itself is composed in js/themes.js (THEMES[n], at the same tempo).
+   nudge: [[cell, front, back], ...] (optional) moves the overhead obstacle
+   built at a chart cell (bar, hanging wall, tunnel, floating spike block,
+   hurdle bar) later by that many units (4 a beat): front = back moves it back,
+   back 0 trims its front. Only for an obstacle right after a drop, so the dive
+   under it has a fair window (tools/drop-dive.js). Cells count from the start
+   of the expanded chart, like FIXES.
    ========================================================================== */
 const HAZ = [
   { k: "bl", ch: "B", name: "Bloom", col: "#FF2952", lv: 1 },
@@ -52,11 +58,12 @@ const LEVELS = [
 
 { n: 3, name: "Lantern Harbor", th: ["masts", "cranes", "planks", "post", "chain", "gulls"],
   mu: [120],
+  nudge: [[56, 0.15, 0.15]],
   phr: { i: "........", j: "....V...", a: "^..VU..v/....B...", b: "_...^.v.", c: "..U...v./...O....", d: "V.*...v.", e: "M...U..v/....B...",
-    f: "..H.'..Y/.B......", g: "...H..Y./...O....", h: "+...V.'.", n: "....v...", q: ".V..H.'Y/...B....", r: "-...v..v",
+    f: "..H.'..Y/.B......", g: "...H..Y./...O....", h: "+...V.'.", n: "....v...", q: ".V..H.'Y/...B....", r: "-...v..v", t: "-.^.v.^v",
     s: "..U...v'/..B.....", k: "..~~~~~~ ~.'.v.../...O.O.O ........",
     X: "'...U... ..H..'Y./....B... .O......", Z: "M.'.U... ._~~~..v/....B... ..O.O..." },
-  form: "0ij 1afdcer 2gfkbq 3eXa 1n 4ZX3h 2fsqd 1ra" },
+  form: "0ij 1afdcet 2gfkbq 3eXa 1n 4ZX3h 2fsqd 1ra" },
 
 { n: 4, name: "Clockwork Attic", th: ["gears", "pendulums", "rivets", "cog", "piston", "sparks"],
   mu: [124],
@@ -92,6 +99,7 @@ const LEVELS = [
 
 { n: 8, name: "Bamboo Monastery", th: ["pagodas", "bamboo", "tiles", "stake", "cloth", "petals"],
   mu: [136],
+  nudge: [[232, 0.2, 0.2]],
   phr: { i: "........", j: "....V.v.", a: "-.'.'..v", c: "^...V.v.", b: "..#.'.V./.B......", e: "I...U..v/....B...",
     f: "..H.*..Y/.B......", g: "...H..Y./...O....", h: "%.'v..v.", n: "....v...", q: ".V..H.'Y/...B....", r: "*.V.U..v/....B...", k: "V...u.'v", F: "..~~~~.v/..F.F...",
     P: "..~~~~~~ ~...v.^./..F.F.F. F.......", E: "..~~~~~~ ~~....^./.DF..F.. F.....d.",
@@ -110,14 +118,16 @@ const LEVELS = [
 
 { n: 10, name: "Iron Foundry", th: ["chimneys", "pipes", "rivets", "rebar", "piston", "embers"],
   mu: [140],
+  nudge: [[54, 0.2, 0.2], [139, 0.15, 0], [278, 0.2, 0.2]],
   phr: { i: "........", j: "..v.V.v.", a: "-.'v.'.v", b: "..#.'v*V/.B......", c: "^.'vv.v.", d: "I.v.U.vv/....B...", e: "^...====/..K.G...",
     f: "..H'.*vY/.B......", g: "...H.'Y./...O....", h: "%.vv.v.v", k: "-.v...v./...K.G..", n: "..v...v.",
     P: "..~~~~~~ ~..*v'.v/..F.F.F. F.......", E: "..~~~~~~ ~~..v.v./.DF..F.. F.....d.", V: ".._.v.v. ..^...v./.D..K... ....G.d.",
-    T: "-.====v. ..v===..", X: "M...U.v. ..H.'.Y./....B... .O......", Z: "^...U..~ ~~~~..v./....B..F .F.F...." },
+    T: "-.====v^ ..v===..", X: "M...U.v. ..H.'.Y./....B... .O......", Z: "^...U..~ ~~~~..v./....B..F .F.F...." },
   form: "0ij 1ackdb 2eahfgP 3ETXc 1n 4ZX3V 2fPd 1hgb" },
 
 { n: 11, name: "Sunken Reef", th: ["wreck", "kelp", "sand", "coral", "chain", "bubbles"],
   mu: [144],
+  nudge: [[54, 0.2, 0.2], [139, 0.15, 0], [286, 0.2, 0.2]],
   phr: { i: "........", j: ".v..V.v.", a: "-.'v.'.v", b: "..#.'v*V/.B......", c: "^.'vv.v.", d: "I.v.U.vv/....B...", e: "^...====/..K.G...",
     f: "..H'.*vY/.B......", g: "...H.'Y./...O....", h: "%.vv.v.v", k: "-.v...v./...K.G..", n: "..v...v.",
     y: "_...^.v./A......a", Y: "..^...v. ..-...v./.A...... ......a.", H: "..^...v. ~~~~..v./.A.....a F.F.....",
@@ -127,6 +137,7 @@ const LEVELS = [
 
 { n: 12, name: "Storm Lighthouse", th: ["lighthouse", "cliffs", "rock", "rock", "beam", "rain"],
   mu: [148],
+  nudge: [[54, 0.2, 0.2], [139, 0.15, 0], [294, 0.2, 0.2]],
   phr: { i: "........", j: "..V.v.v.", a: "-.'v.*.v", b: "..#.'v*V/.B......", c: "M.'vv.v.", d: "I.v.U.vv/....B...", e: "^...====/..K.G...",
     f: "..H'.*vY/.B......", g: "...H.'Y./...O....", h: "%.vv.'.v", k: "*.v...v./...K.G..", n: "..v...v.", m: "-.'v.'.v",
     y: "_...^.v./A......a", Y: "..^...v. ..-.^.v./.A...... ......a.", H: "..^...v. ~~~~..v./.A.....a F.F.....",
@@ -136,6 +147,7 @@ const LEVELS = [
 
 { n: 13, name: "Cable Car Summit", th: ["peaks", "pylons", "snow", "post", "beam", "snow"],
   mu: [152],
+  nudge: [[54, 0.2, 0.2], [56, 0.05, 0.05], [147, 0.15, 0], [302, 0.2, 0.2]],
   phr: { i: "........", j: ".v.V..v.", a: "-.'v.*.v", b: "..#.'v*V/.B......", c: "M.'vv.v.", d: "I.v.U.vv/....B...", e: "^...====/..K.G...",
     f: "..H'.*vY/.B......", g: "...H.'Y./...O....", h: "%.vv.-.v", k: "*.v.^.v./...K.G..", m: "-.'v.*.v", v: "..v...vv",
     y: "_...^.v./A......a", H: "..^...v. ~~~~..v./.A.....a F.F.....",
@@ -146,6 +158,7 @@ const LEVELS = [
 
 { n: 14, name: "Carnival After Dark", th: ["ferris", "tents", "planks", "cone", "cloth", "confetti"],
   mu: [152],
+  nudge: [[56, 0.2, 0.2], [147, 0.15, 0], [302, 0.2, 0.2]],
   phr: { i: "........", j: "..v.V.v.", a: "-.'v.*.v", b: "..#.'v*V/.B......", c: "&...v'.v", d: "I.v.U.vv/....B...", e: "^...====/..K.G...",
     f: "..H'.*vY/.B......", g: "...H.'Y./...O....", h: "%.vv.-.v", k: "*.v.^.v./...K.G..", m: "&.'.v.v.", v: "..v...vv", w: "&...&..v",
     y: "_...^.v./A......a", H: "..^...v. ~~~~..v./.A.....a F.F.....",
@@ -156,6 +169,7 @@ const LEVELS = [
 
 { n: 15, name: "Rift Observatory", th: ["domes", "antennas", "tiles", "antenna", "beam", "stars"],
   mu: [156],
+  nudge: [[56, 0.2, 0.2], [147, 0.15, 0]],
   phr: { i: "........", j: ".V..v.v.", a: "-.^v.*.v", c: "&...v'.v", e: "^...====/..K.G...",
     f: "..H'.*vY/.B......", g: "...H.'Y./...O....", h: "%.vv.-.v", k: "*.v.^.v./...K.G..", m: "&.'.v.v.", v: "..v...vv", w: "&...&..v",
     r: "^...H.^Y/....R...", q: "..'.H*'Y/....R...", R: "..v.H.'. ..H..'YY/....R... .B......",
@@ -167,6 +181,7 @@ const LEVELS = [
 
 { n: 16, name: "Hanging Gardens", th: ["arches", "vines", "bricks", "thorn", "vine", "petals"],
   mu: [160],
+  nudge: [[48, 0.2, 0.2], [155, 0.15, 0]],
   phr: { i: "........", j: "..V.v.V.", a: "-.^v.*.v", c: "&...v'.v", e: "^...====/..K.G...", o: "*.^v.-.v",
     f: "..H'.*vY/.B......", g: "...H.'Y./...O....", h: "%.vv.-.v", k: "*.v.^.v./...K.G..", v: "..v...vv", w: "&...&..v",
     r: "^...H.^Y/....R...", q: "..'.H*'Y/....R...", R: "..v.H.'. ..H..'YY/....R... .B......",
@@ -178,6 +193,7 @@ const LEVELS = [
 
 { n: 17, name: "Comet Steppe", th: ["meteors", "stones", "grass", "rock", "lintel", "dust"],
   mu: [164],
+  nudge: [[24, 0.2, 0.2], [163, 0.15, 0]],
   phr: { i: "........", j: ".v.V..v.", a: "-.^v.*.v/..K.G...", c: "&...v'.v", e: "^...====/..K.G...", o: "*.^v.-.v/......KG",
     f: "..H'.*vY/.B......", g: "...H.'Y./...O....", h: "%.vv.-.v", k: "*.v.^.v./...K.G..", v: "..v...vv", z: "-.^.-.^./...O....", s: "I.*.M.-.", t: "M.-.I.*./....O...", q: "^.-.^.*v/....K..G", w: "&...&..v",
     r: "^...H.^Y/....R...", R: "..v.H.'. ..H..'YY/....R... .B......",
@@ -190,6 +206,7 @@ const LEVELS = [
 
 { n: 18, name: "Shipwreck Graveyard", th: ["masts", "ribs", "planks", "bone", "chain", "ash"],
   mu: [164],
+  nudge: [[24, 0.2, 0.2]],
   phr: { i: "........", j: "..V.v.V.", a: "-.^v.*.v/..K.G...", o: "*.^v.-.v/......KG", c: "|.*.|.|v", g: "|..|..|v", W: "|.|.^.*v/....O...",
     e: "^...====/..K.G...", s: "I.*.M.-./....K..G", t: "M.-.I.*./....O...", v: "..v...vv", n: "|.-.|.*v", w: "&...&..v", z: "-.^.-.^./...O....", q: "^.-.^.*v/....K..G",
     r: "^...H.^Y/....R...", R: "..v.H.'. ..H..'YY/....R... .B......",
@@ -201,6 +218,7 @@ const LEVELS = [
 
 { n: 19, name: "Geyser Flats", th: ["geysers", "rockarch", "rock", "rock", "stal", "steam"],
   mu: [168],
+  nudge: [[24, 0.2, 0.2]],
   phr: { i: "........", j: ".V..v.V.", a: "-.^v.*.v/..K.G...", o: "*.^v.-.v/......KG", c: "|.*.|.|v", g: "|..|..|v", W: "|.|.^.*v/....O...",
     e: "^...====/..K.G...", s: "I.*.M.-./....K..G", t: "M.-.I.*./....O...", v: "..v...vv", w: "&...&..v", z: "-.^.-.^./...O....", q: "^.-.^.*v/....K..G",
     n: "|.-.|.*v", R: "..v.H.'. ..H..'YY/....R... .B......",
@@ -213,6 +231,7 @@ const LEVELS = [
 
 { n: 20, name: "Ashfall Caldera", th: ["volcano", "deadtrees", "rock", "flame", "stal", "embers"],
   mu: [172],
+  nudge: [[24, 0.2, 0.2]],
   phr: { i: "........", j: ".V..v.V.", a: "-.^v.*.v/..K.G...", o: "*.^v.-.v/......KG", c: "|.*.|.|v", g: "|..|..|v", W: "|.|.^.*v/....O...",
     e: "^...====/..K.G...", s: "I.*.M.-./....K..G", t: "M.-.I.*./....O...", v: "..v...vv", w: "&...&..v", z: "-.^.-.^./...O....", q: "^.-.^.*v/....K..G",
     n: "|.-.|.*v", m: "_..^._.v/....O...", E: "..|.|... .^.I.M../..T...n. m...n..t", R: "..v.H.'. ..H..'YY/....R... .B......",
@@ -300,33 +319,36 @@ const LEVELS = [
 
 { n: 28, name: "Stormfront Armada", th: ["zeppelins", "clouds", "hull", "antenna", "hook", "rain"],
   mu: [196],
+  nudge: [[248, 0.2, 0.2]],
   phr: { i: "........", j: "..V.v.V.", h: "_.^_.^*v/A......a", m: "'.^.*'-v/..E...e.", o: "'.^.@.^v/...O....", x: "M..~~~~~ ~~..^.-v/....2.1. 2.......", y: "M..~~~~. '.-.^.*v/....1.2. ........", r: "'.^M^M^. -'-'*'-v/...L.E.. l...e...", b: "'.*v'v'v", m: "'.^.*'-v/..E...e.", c: "M...H.^v/..SS....", S: "^..Y..'. ..H.'.^v/....XXXS SS......", n: "....'.v.",
     A: "'-'v'-'v", B: "M.^.*'-v/..E...e.", C: "^.*'-.Iv/..E...e.", D: "^.-''.^v/E.e.E.e.", N: "@.'.@.'v", O: "-.^.@.^v/...O....",
     I: "^.v.====/..K.G...", L: "@.-.|.*v", k: "_.^_.^*v/A.K..G.a", Y: "_.^_.^*. ^_.^_.*./A....... .......a",
     E: "..^M^M^M ^M^M^Mv./...L.... ......l.", G: "..~~~~~~ ~~.v'.^v/..F.F.F. F.......",
-    J: "-'====v' 'v'===v.", K: ".M~~..~~ ^.I...M./T...n... m...n..t", V: ".._.v.vv -.^...v./.D..K... ....G.d.",
+    J: "-'====v' 'v'===v.", K: ".M~~..~~ ^.I...M./T...n... m...n..t", V: ".._.v.vv -.^.M.v./.D..K... ....G.d.",
     R: "..v.H.'* ..H..'YY/....R... .B......", W: "@.-.@.^v/..E...e.", Z: "^_.^_.*. _.^_.^*v/A....... .......a", f: "*.~~~~.v/...C.C..", P: "@.-.|.*v/K.G.....", g: "'.^M^M.. '.^M^Mvv/...L...x ......l.",
     X: "^..Y.M.M ..#.#.^v/....XXXX ........", Q: "M..Y.... --..#.#./....XXXX ........" },
   form: "0ij 1hXgmk 2rYkGZ 3KxogW 1n 4BgVkrYZ 2SRfxD 1hk" },
 
 { n: 29, name: "Inverted Citadel", th: ["castles", "battlements", "bricks", "spear", "chain", "ash"],
   mu: [196],
+  nudge: [[256, 0.2, 0.2]],
   phr: { i: "........", j: "..V.v.V.", h: "_.^_.^*v/A......a", u: "^_^_^_^v/A......a", w: "_^_^_^_v/A......a", U: "M.v.M.^v ^.*vI.-v ..^.M.vv/..Z..... ........ ......z.", m: "'.^.*'-v/..E...e.", o: "'.^*.^*v/...O....", x: "M..~~~~~ ~~..^.-v/....2.1. 2.......", y: "M..~~~~. '.-.^.*v/....1.2. ........", r: "'.^M^M^. -'-'*'-v/...L.E.. l...e...", b: "'.*v'v'v", m: "'.^.*'-v/..E...e.", c: "M...H.^v/..SS....", S: "^..Y..'. ..H.'.^v/....XXXS SS......", n: "....'.v.",
     A: "'-'v'-'v", B: "M.^.*'-v/..E...e.", C: "^.*'-.Iv/..E...e.", D: "^.-''.^v/E.e.E.e.", N: "@.'.@.'v", O: "-.^.@.^v/...O....",
     I: "^.v.====/..K.G...", L: "@.-.|.*v", k: "_.^_.^*v/A.K..G.a", Y: "_.^_.^*. ^_.^_.*./A....... .......a",
     E: "..^M^M^M ^M^M^Mv./...L.... ......l.", G: "..~~~~~~ ~~.v'.^v/..F.F.F. F.......",
-    J: "-'====v' 'v'===v.", K: ".M~~..~~ ^.I...M./T...n... m...n..t", V: ".._.v.vv -.^...v./.D..K... ....G.d.",
+    J: "-'====v' 'v'===v.", K: ".M~~..~~ ^.I...M./T...n... m...n..t", V: ".._.v.vv -.^.M.v./.D..K... ....G.d.",
     R: "..v.H.'* ..H..'YY/....R... .B......", W: "@.-.@.^v/..E.O.e.", Z: "^_.^_.*. _.^_.^*v/A....... .......a", f: "*.~~~~.v/...C.C..", P: "@.-.|.*v/K.G.....", g: "'.^M^M.. '.^M^Mvv/...L...x ......l.",
     X: "^..Y.^.^ ..#.#.^v/....XXXX ........", Q: "M..Y.... --..#.#./....XXXX ........" },
   form: "0ij 1AXgk 2rYkGZ 3KxogW 1n 4BUwVuYZr 2SRfxD 1k" },
 
 { n: 30, name: "The Last Light", th: ["ringsun", "shards", "obsidian", "crystal", "lintel", "embers"],
   mu: [200],
+  nudge: [[272, 0.2, 0.2]],
   phr: { i: "........", j: "..V.v.V.", h: "_.^_.^*v/A......a", u: "^_*_^_^v/A......a", q: "^*.^*.Mv/..E...e.", w: "_^_^_^_v/A......a", U: "M.v.M.^v ^.*vI.-v ..^.M.vv/..Z..... ........ ......z.", m: "'.^.*'-v/..E...e.", o: "'.^*.^*v/...O....", x: "M..~~~~~ ~~..^.-v/....2.1. 2.......", y: "M..~~~~. '.-.^.*v/....1.2. ........", r: "'.^M^M^. -'-'*'-v/...L.E.. l...e...", b: "'.*v'v'v", m: "'.^.*'-v/..E...e.", c: "M...H.^v/..SS....", S: "^..Y..'. ..H.'.^v/....XXXS SS......", n: "....'.v.",
     A: "'-'v'-'v", B: "M.^.*'-v/..E...e.", C: "^.*'-.Iv/..E...e.", D: "^.-''.^v/E.e.E.e.", N: "@.'.@.'v", O: "-.^.@.^v/...O....",
     I: "^.v.====/..K.G...", L: "@.-.|.*v", k: "_.^_.^*v/A.K..G.a", Y: "_.^_.^*. ^_.^_.*./A....... .......a",
     E: "..^M^M^M ^M^M^Mv./...L.... ......l.", G: "..~~~~~~ ~~.v'.^v/..F.F.F. F.......",
-    J: "-'====v' 'v'===v.", K: ".M~~..~~ ^.I...M./T...n... m...n..t", V: ".._.v.vv -.^...v./.D..K... ....G.d.",
+    J: "-'====v' 'v'===v.", K: ".M~~..~~ ^.I...M./T...n... m...n..t", V: ".._.v.vv -.^.M.v./.D..K... ....G.d.",
     R: "..v.H.'* ..H..'YY/....R... .B......", W: "@.-.@.^v/..E.O.e.", Z: "^_.^_.*. _.^_.^*v/A....... .......a", f: "*.~~~~.v/...C.C..", P: "@.-.|.*v/K.G.....", g: "'.^M^M.. '.^M^Mvv/...L...x ......l.",
     X: "^..Y.M.M ..#.#.^v/....XXXX ........", Q: "M..Y.... --..#.#./....XXXX ........" },
   form: "0ij 1hXgwk 2rYoGZ 3KxqgW 1n 4BUwuVrYZu 2wSRfx" },

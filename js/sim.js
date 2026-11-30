@@ -40,8 +40,11 @@ const SIM = (function () {
   /* The per-cell work of a chart, shared by compile() (a whole level) and append() (one chunk of an Infinite Shadow
      stream), so a hazard can never behave differently in one than in the other. T, H: the cells; c0: the global index
      of T[0] (x = 2 * (c0 + i)); y0: the ground height at its left edge; id: the first object id; X0, X1: how far its
-     ground reaches; chart / ci: where its action cells are written (chart[ci + i]); tag: names it in errors. */
-  function build(T, H, c0, y0, id, X0, X1, chart, ci, tag) {
+     ground reaches; chart / ci: where its action cells are written (chart[ci + i]); tag: names it in errors.
+     nudge (levels only, from def.nudge): { cell: [front, back] } moves the edges of the overhead obstacle built at that
+     cell (bar, hanging wall, tunnel, floating spike block, hurdle bar) later by that many units; each is marked used. */
+  const OVERHEAD = { bar: 1, st: 1, tn: 1, fb: 1, hb: 1 };
+  function build(T, H, c0, y0, id, X0, X1, chart, ci, tag, nudge) {
     const n = T.length, zones = [], rails = [], coils = [], segs = [], objs = [];
     /* zones */
     const open = {};
@@ -108,7 +111,7 @@ const SIM = (function () {
     };
     let lastKey = 0, lastEye = 0, tile = null, coil = null, glass = null;
     for (let i = 0; i < n; i++) {
-      const x = 2 * (c0 + i), c = T[i], h = H[i], off = offAt(x), cx = x + off, b = baseAt(cx - 0.01), b0 = baseAt(x + 0.01);
+      const x = 2 * (c0 + i), c = T[i], h = H[i], off = offAt(x), cx = x + off, b = baseAt(cx - 0.01), b0 = baseAt(x + 0.01), o0 = objs.length;
       if (c === "^") { if (off === 1) box("L", cx - 0.15, cx + 0.15, b, b + 0.5, { v: "sp" }); else box("L", cx - 0.45, cx + 0.45, b, b + 0.8, { v: "sp" }); }
       else if (c === "M") box("L", cx - 0.8, cx + 0.8, b, b + 0.8, { v: "sp" });
       else if (c === "I") box("L", cx - 0.25, cx + 0.25, b, b + 1.5, { v: "sp" });
@@ -123,6 +126,13 @@ const SIM = (function () {
       else if (c === "&") { const bb = baseAt(x + 2); box("L", x + 1.6, x + 2.4, bb, bb + 0.8, { v: "hs" }); box("L", x + 4.6, x + 6.2, bb + 1.0, bb + 9, { v: "hb", c: 1 }); }
       else if (c === "|") { const bb = baseAt(x + 2); box("L", x + 1.6, x + 2.4, bb, bb + 0.9, { v: "cr", mv: 1 }); }
       else if (c === "@") { const bb = baseAt(x + 2); box("L", x + 1.55, x + 2.45, bb, bb + 1.1, { v: "rb", mv: 2, tm: (x + 2) / DX, vx: BLADE / TPB }); }
+      /* a level's nudge: this cell's overhead obstacle starts (front) and ends (back) that much later, drawn as it is hit */
+      const nd = nudge && nudge[c0 + i];
+      if (nd) for (let k = o0; k < objs.length; k++) {
+        const o = objs[k];
+        if (o.k !== "L" || !OVERHEAD[o.v]) continue;
+        o.x0 += nd[0]; o.x1 += nd[1]; o.x = (o.x0 + o.x1) / 2; o.flip = !!inZ(o.x, "Z"); nd.used = true;
+      }
       /* hazards */
       const tl = h === "F" || h === "1" || h === "2" ? h : "";
       if (tl) {
@@ -159,7 +169,15 @@ const SIM = (function () {
     const ex = expand(def), T = ex.T, H = ex.H, n = T.length;
     (def.fix || []).forEach(function (f) { (f[1] ? H : T)[f[0]] = "."; });
     const L = { n: def.n, cells: n, bars: n / 8, energy: ex.energy, T: T, H: H, zones: [], rails: [], coils: [], segs: [], objs: [], endX: 2 * n + 8, sb: [], ob: [], zb: [], chart: new Uint8Array(n + 8) };
-    const B = build(T, H, 0, 0, 1, -60, L.endX + 400, L.chart, 0, "L" + def.n);
+    /* def.nudge: [[cell, front, back], ...] in units (4 a beat): an overhead obstacle placed just after a drop starts a
+       little later (front = back: moved back; back 0: its front trimmed), so a dive under it has a fair window */
+    let nudge = null;
+    (def.nudge || []).forEach(function (f) {
+      if (!(f[0] >= 0 && f[0] < n) || !(f[1] >= 0 && f[1] <= 2) || !(f[2] >= 0 && f[2] <= f[1])) throw new Error("L" + def.n + ": bad nudge " + f);
+      (nudge || (nudge = {}))[f[0]] = [f[1], f[2]];
+    });
+    const B = build(T, H, 0, 0, 1, -60, L.endX + 400, L.chart, 0, "L" + def.n, nudge);
+    for (const c in nudge) if (!nudge[c].used) throw new Error("L" + def.n + ": nudge @" + c + " finds no overhead obstacle");
     L.zones = B.zones; L.rails = B.rails; L.coils = B.coils; L.segs = B.segs; L.objs = B.objs;
     L.baseAt = B.baseAt; L.minY = B.minY; L.maxY = B.maxY;
     L.ox = {}; L.objs.forEach(function (o) { L.ox[o.id] = o.x; });

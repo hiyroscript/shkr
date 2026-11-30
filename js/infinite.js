@@ -232,12 +232,16 @@ const INF = (function () {
   /* what may come right after what, measured: every pair of motifs solved from a calm seam (margin 0.08, DEC 12).
      Only two kinds of neighbour fail: a ground-jump obstacle right after a hanging wall (the take-off is under the
      wall), and a roll right after an obstacle that ends on a step down (you are still falling). A dot between fixes
-     both. Applied at every join: motif to motif, filler to piece and piece to filler. */
+     both. Applied at every join: motif to motif, filler to piece and piece to filler.
+     Fair is more than solvable: right after any step down, a bar, tunnel or floating spike block (and, after a step
+     of 2 or 4, a hanging wall) leaves the dive under it a window of 1 to 17 ticks, or none without a jump first
+     (tools/drop-dive.js). A dot between gives 60 to 90, as in the levels, whose nudges move such spots back. */
   function okAfter(prev, next, nextH) {
     if (!prev || !next) return true;
     const a = prev[prev.length - 1], b = prev[prev.length - 2], n = next[0];
     if (a === "'" && "^MIu~#%&|@".indexOf(n) >= 0) return false;
     if (a === "v" && b && "^M+-'*|@".indexOf(b) >= 0 && "-=".indexOf(n) >= 0) return false;
+    if ("vVY".indexOf(a) >= 0 && "-=*".indexOf(n) >= 0 || "VY".indexOf(a) >= 0 && n === "'") return false;
     /* a Bloom, Rift, Coil or air hazard just after a hanging wall throws you up into it (measured the same way) */
     if (nextH && (a === "'" || b === "'") && /[BRSOCKE]/.test(nextH.slice(0, 3))) return false;
     return true;
@@ -271,6 +275,8 @@ const INF = (function () {
         if (c.quiet && m[1] > 0 && !(c.quiet === 2 && m[2] > 0 && y < 0 && p < 1)) return 0;
         if (!okAfter(dots ? "." : t ? t : c.prev, m[0]) || m[0].length === room && !okAfter(m[0], c.next)) return 0;
         if (last && m[0][m[0].length - 1] === "." && m[0].length === room) return 0;
+        /* no step of 2 right before a last cell that must be busy: its fallback is a hanging wall, too tight there (okAfter) */
+        if (c.end && room - m[0].length === 1 && "VY".indexOf(m[0][m[0].length - 1]) >= 0) return 0;
         const ny = y + m[2];
         if (ny < BAND[0] + 1 || ny > BAND[1] - 1) return 0;
         let ch = false; for (const q of m[0]) if (CHANGE.indexOf(q) >= 0) ch = true;
