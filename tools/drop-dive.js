@@ -10,6 +10,8 @@
      node tools/drop-dive.js 10         one level
      node tools/drop-dive.js --all      also the spots that are not tight
 
+   Exits 1 if a tight spot has no nudge (def.nudge in js/levels.js) at its cell.
+
    A spot is a bar (-), hanging wall ('), low tunnel (=), floating spike block
    (*) or hurdle bar (the bar half of &) whose front edge is at most 2 beats
    after a step down (v, V, Y). Each is played from the solver's own path at
@@ -32,8 +34,10 @@
    is compared with the other inputs of the level: every press on the
    solver's path (at margin 0) is moved earlier and later, a tick at a time,
    up to a beat each way, and its window is the number of start ticks that
-   still play on alive for 3 beats. A spot is tight when its slot is under
-   the 25th percentile of those windows.
+   still play on alive for 3 beats. A spot is tight when its slot is well
+   under the 25th percentile of those windows (below 80 % of it). A tight spot is fixed with a nudge
+   that gives it about 1.5 to 2 times its old window (README, Difficulty), so
+   it may still be under that percentile: it is then listed as nudged.
 
    A runner that is already in the air at the edge (it jumped something on
    the ledge) leaves the ledge at that jump.
@@ -52,6 +56,7 @@ for (let i = 0; i < args.length; i++) {
 const api = DF.load(root), SIM = api.SIM, TPB = SIM.TPB, DX = SIM.DX, HW = SIM.HW;
 const OVER = { bar: "-", st: "'", tn: "=", fb: "*", hb: "&" };
 const AHEAD = 8;   /* units: 2 beats */
+const WELL = 0.8;  /* tight: a slot well under (below this share of) the level's 25th percentile input window */
 
 /* the solver's path at margin 0, one input per tick, and the state after every tick */
 function track(L) {
@@ -140,7 +145,14 @@ function median(a) { return pct(a, 0.5); }
 module.exports = { track: track, spot: spot, inputWindows: inputWindows, api: api };
 if (require.main === module) {
 const lo = sel ? sel[0] : 1, hi = sel ? sel[1] : api.LEVELS.length, rows = [];
-const head = ["lv", "cell", "obst", "drop", "dist", "how", "leave", "last", "window", "ms", "slot", "hop", "lvl q25", "lvl med", "flat roll", "tight"];
+const head = ["lv", "cell", "obst", "drop", "dist", "how", "leave", "last", "window", "ms", "slot", "hop", "lvl q25", "lvl med", "flat roll", "nudge", "tight"];
+let open = 0;
+/* the chart cell an overhead obstacle was built at (its box starts 0.6 to 4.6 units into the cell) */
+function cellOf(L, o) {
+  const ch = OVER[o.v];
+  for (let c = Math.floor(o.x0 / 2); c >= Math.floor(o.x0 / 2) - 3; c--) if (L.T[c] === ch && !(ch === "=" && L.T[c - 1] === "=")) return c;
+  return Math.floor(o.x0 / 2);
+}
 for (let n = lo; n <= hi; n++) {
   const L = api.level(n), tr = track(L), bpm = api.LEVELS[n - 1].mu[0], ms = 60000 / bpm / TPB;
   if (!tr) { rows.push([String(n), "UNSOLVED"]); continue; }
@@ -160,11 +172,13 @@ for (let n = lo; n <= hi; n++) {
     if (L.objs.some(function (p) { return p !== o && p.x1 > e && p.x0 < o.x0 - 1e-9; })) return;
     const r = spot(L, tr, e, o);
     if (!r) return;
-    const tight = r.slot < q25;
+    const tight = r.slot < WELL * q25, c = cellOf(L, o), nd = (api.LEVELS[n - 1].nudge || []).find(function (f) { return f[0] === c; });
+    if (tight && !nd) open++;
     if (!tight && !all) return;
-    rows.push([String(n), String(Math.floor(o.x0 / 2)) + " " + L.T.slice(Math.floor(e / 2) - 1, Math.floor(o.x0 / 2) + 1).join(""), OVER[o.v], String(L.baseAt(e - 0.01) - L.baseAt(e + 0.01)),
+    rows.push([String(n), String(c) + " " + L.T.slice(Math.floor(e / 2) - 1, c + 1).join(""), OVER[o.v], String(L.baseAt(e - 0.01) - L.baseAt(e + 0.01)),
       (o.x0 - e).toFixed(1), r.how, String(r.how === "jump" ? r.jump.tj : r.tLeave),
-      String(r.how === "jump" ? r.jump.last : r.lastWalk), String(r.win), (r.win * ms).toFixed(0), String(r.slot), String(r.hop), String(q25), String(med), flat.length ? String(flatMed) : "-", tight ? "TIGHT" : ""]);
+      String(r.how === "jump" ? r.jump.last : r.lastWalk), String(r.win), (r.win * ms).toFixed(0), String(r.slot), String(r.hop), String(q25), String(med), flat.length ? String(flatMed) : "-",
+      nd ? (nd[2] ? "back " : "front ") + nd[1] : "-", tight ? (nd ? "nudged" : "TIGHT") : ""]);
   });
   if (!sel || hi > lo) process.stderr.write(".");
 }
@@ -176,5 +190,8 @@ tab.forEach(function (r, i) {
 });
 console.log("\ncell: the obstacle's chart cell, then the chart from the step down to it. window: ticks (96 a beat), ms at the level's tempo." +
   "\nhop: jump ticks that clear it with no dive at all (an obstacle you can jump). lvl q25 / lvl med: the 25th percentile and median window of" +
-  "\nevery input on the level's path; flat roll: median of the plain rolls on flat ground (- if none). tight: walking off cannot clear it, or under lvl q25.");
+  "\nevery input on the level's path; flat roll: median of the plain rolls on flat ground (- if none). nudge: the level's nudge at that cell" +
+  "\n(back: moved back, front: front trimmed, in units). tight: the slot is under 80 % of lvl q25; TIGHT: and no nudge has made it fairer." +
+  "\n\ndrop-dive: " + (open ? open + " tight spot" + (open > 1 ? "s" : "") + " with no nudge" : "ok, every tight spot is nudged"));
+process.exit(open ? 1 : 0);
 }

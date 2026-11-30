@@ -24,6 +24,11 @@
                the new event names are left out (fade, flick, dodge, exitD,
                exitA, exitT, exitZ: emitted only, they change no state)
    The home demo replays DEMO_SOL tick by tick. Exits 1 on any difference.
+   A level's nudge (def.nudge, newer than the refactor; the old sim.js ignores
+   it) is left out of the four comparisons above, and checked on its own:
+     nudge     compiled with and without it, the level differs only in the
+               x0, x1 and x of the overhead obstacles at its cells, each moved
+               by exactly its front and back (flip unchanged)
    ========================================================================== */
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm"), cp = require("child_process");
@@ -88,7 +93,7 @@ function lockstep(LA, LB, inputAt, maxTicks) {
 }
 function fair(n) { return n <= 1 ? 0.12 : n <= 10 ? 0.08 : n <= 20 ? 0.06 : 0.04; }
 
-const rows = [["level", "compiled", "solve m0", "solve fair/12", "replay", "lockstep"]], bad = [];
+const rows = [["level", "compiled", "solve m0", "solve fair/12", "replay", "lockstep", "nudge"]], bad = [];
 function check(id, LA, LB, m) {
   const row = [id], fail = function (msg) { bad.push(id + " " + msg); return "DIFF"; };
   const d = sameLevel(LA, LB); row.push(d ? fail("compiled: " + d) : "ok");
@@ -112,14 +117,44 @@ const t0 = Date.now();
 for (let n = 1; n <= A.LEVELS.length; n++) {
   const dA = A.LEVELS[n - 1], dB = B.LEVELS[n - 1];
   dA.fix = A.FIX[n] || []; dB.fix = B.FIX[n] || [];
-  check((n < 10 ? "0" : "") + n, A.SIM.compile(dA), B.SIM.compile(dB), fair(n));
+  const id = (n < 10 ? "0" : "") + n, nd = dB.nudge;
+  dA.nudge = undefined; dB.nudge = undefined;
+  const L0 = B.SIM.compile(dB);
+  check(id, A.SIM.compile(dA), L0, fair(n));
+  dA.nudge = dB.nudge = nd;
+  rows[rows.length - 1].push(nd && nd.length ? nudged(id, L0, B.SIM.compile(dB), nd) : "-");
 }
-check("home", A.SIM.compile(A.HOME), B.SIM.compile(B.HOME), null);
+/* the nudged level is the plain one with only the listed obstacles moved, by exactly their amounts */
+function nudged(id, L0, L1, nd) {
+  const OV = { bar: 1, st: 1, tn: 1, fb: 1, hb: 1 }, used = [];
+  const fail = function (msg) { bad.push(id + " nudge: " + msg); return "DIFF"; };
+  const byId = {}; L1.objs.forEach(function (o) { byId[o.id] = o; });
+  if (L0.objs.length !== L1.objs.length) return fail("object count");
+  for (const o of L0.objs) {
+    const p = byId[o.id]; if (!p) return fail("object " + o.id + " missing");
+    const q = Object.assign({}, p);
+    if (p.x0 !== o.x0 || p.x1 !== o.x1) {
+      /* an overhead obstacle built at a listed cell (its box starts 0.6 to 4.6 units into the cell) */
+      const k = nd.findIndex(function (f, i) { return !used[i] && o.k === "L" && OV[o.v] && o.x0 >= 2 * f[0] && o.x0 <= 2 * f[0] + 5; });
+      if (k < 0) return fail("object " + o.id + " (" + o.v + " at " + o.x0 + ") moved, no nudge lists it");
+      const f = nd[k]; used[k] = true;
+      if (Math.abs(p.x0 - o.x0 - f[1]) > 1e-9 || Math.abs(p.x1 - o.x1 - f[2]) > 1e-9 || Math.abs(p.x - (p.x0 + p.x1) / 2) > 1e-9) return fail("object " + o.id + " moved by " + (p.x0 - o.x0) + " / " + (p.x1 - o.x1));
+      q.x0 = o.x0; q.x1 = o.x1; q.x = o.x;
+    }
+    if (stable(q) !== stable(o)) return fail("object " + o.id + " changed: " + firstDiff(o, q, "o"));
+  }
+  const moved = used.filter(Boolean).length;
+  if (moved !== nd.length) return fail(moved + " obstacles moved, " + nd.length + " listed");
+  const a = Object.assign({}, L0, { objs: null, ob: null, ox: null }), b = Object.assign({}, L1, { objs: null, ob: null, ox: null });
+  const d = sameLevel(a, b); if (d) return fail(d);
+  return "ok " + moved;
+}
+check("home", A.SIM.compile(A.HOME), B.SIM.compile(B.HOME), null); rows[rows.length - 1].push("-");
 /* the attract demo: DEMO_SOL replayed on the looped home chart, every tick */
 const demo = function (C) { return C.SIM.compile(Object.assign({}, C.HOME, { form: new Array(C.HOME.loops + 1).join(C.HOME.form + " ") })); };
 const dA = demo(A), dB = demo(B), dIn = []; for (let i = 0; i < A.DEMO.rle.length; i += 2) for (let k = 0; k < A.DEMO.rle[i + 1]; k++) dIn.push(A.DEMO.rle[i]);
 const dd = sameLevel(dA, dB) || lockstep(dA, dB, function (t) { return dIn[Math.floor(t / A.DEMO.DEC)] || 0; }, dIn.length * A.DEMO.DEC);
-rows.push(["demo", dd ? "DIFF" : "ok", "-", "-", "-", dd ? "DIFF" : "ok " + dIn.length + " inputs"]); if (dd) bad.push("demo " + dd);
+rows.push(["demo", dd ? "DIFF" : "ok", "-", "-", "-", dd ? "DIFF" : "ok " + dIn.length + " inputs", "-"]); if (dd) bad.push("demo " + dd);
 /* random charts: every terrain and overlay character, zones opened and closed, compiled in both */
 const TER = "....^MI!_uU~+%#HvVY-'*=&|@", OV = "BOKGRCEenmxXS12F";
 let fuzzBad = 0;
@@ -134,7 +169,7 @@ for (let k = 0; k < 300; k++) {
   const d = typeof LA === "string" || typeof LB === "string" ? (LA === LB ? null : "threw differently") : sameLevel(LA, LB);
   if (d) { fuzzBad++; if (fuzzBad < 4) bad.push("random chart " + k + ": " + d); }
 }
-rows.push(["random", fuzzBad ? "DIFF " + fuzzBad : "ok 300 charts", "-", "-", "-", "-"]);
+rows.push(["random", fuzzBad ? "DIFF " + fuzzBad : "ok 300 charts", "-", "-", "-", "-", "-"]);
 
 const w = rows[0].map(function (_, c) { return Math.max.apply(null, rows.map(function (r) { return String(r[c]).length; })); });
 rows.forEach(function (r, i) { console.log("  " + r.map(function (c, j) { return String(c) + " ".repeat(w[j] - String(c).length); }).join("  ")); if (!i) console.log("  " + w.map(function (x) { return "-".repeat(x); }).join("  ")); });
