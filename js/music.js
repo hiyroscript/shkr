@@ -245,7 +245,7 @@ const MUSIC = (function () {
       if (!r.wash) hits.push(0, 2, 4, 6);
       hits.push(8, 9, 10, 11, 12, 12.5, 13, 13.5, 14, 14.5);
       hits.forEach(function (s, i) { put("~roll", s, null, 1, 0.3 + 0.7 * Math.pow((i + 1) / hits.length, 1.3)); });
-      fx(15, { k: "gap", lo: 0.06, n: 0.25 });
+      fx(15, { k: "gap", lo: 0.06, n: 0.25 - sw / S.spb });   /* starts swung, ends on the downbeat */
     }
   }
   /* the remix's shape of a level, bar by bar, from its energy digits: a drop where the energy climbs to 3 or more */
@@ -498,7 +498,8 @@ const MUSIC = (function () {
     const end = at + (e.n || 0) * song.spb;
     if (e.k === "lp") {
       const p = bus.lp.frequency;
-      p.cancelScheduledValues(now);
+      /* from just after now: a ramp that ends exactly here (a build's sweep, handed over to the drop) must survive */
+      p.cancelScheduledValues(now + 0.001);
       if (now >= end) { p.setValueAtTime(e.f1, now); return; }
       p.setValueAtTime(e.f0 * Math.pow(e.f1 / e.f0, Math.max(0, now - at) / (end - at)), now);
       p.exponentialRampToValueAtTime(e.f1, end);
@@ -506,9 +507,10 @@ const MUSIC = (function () {
       const g = bus.gate.gain;
       g.cancelScheduledValues(now);
       g.setValueAtTime(1, now);
-      if (now >= end) return;
+      /* too late to be heard: leave the gate open (a ramp back to 1 that lands before the dip would leave it shut) */
+      if (end - now < 0.016) return;
       g.linearRampToValueAtTime(e.lo, now + 0.008);
-      g.setValueAtTime(e.lo, Math.max(now + 0.008, end - 0.006));
+      g.setValueAtTime(e.lo, end - 0.006);
       g.linearRampToValueAtTime(1, end);
     }
   }
